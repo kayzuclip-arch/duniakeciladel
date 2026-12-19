@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>A Little World for Adel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <style>
+    /* =========================================================================
+       ROOT & THEME VARIABLES
+       ========================================================================= */
+    :root {
+      --midnight: #050a18;
+      --ocean: #0c1e3d;
+      --ocean-light: #15325e;
+      --cyan: #67e8f9;
+      --cyan-soft: rgba(103, 232, 249, 0.35);
+      --lavender: #c4b5fd;
+      --lavender-soft: rgba(196, 181, 253, 0.3);
+      --starlight: #f8fafc;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --glass-bg: rgba(12, 30, 61, 0.42);
+      --glass-border: rgba(196, 181, 253, 0.22);
+      --glass-highlight: rgba(103, 232, 249, 0.14);
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-book: cubic-bezier(0.645, 0.045, 0.355, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--midnight);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Fallback Animated Background if WebGL fails */
+    .bg-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 20% 25%, rgba(103, 232, 249, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(196, 181, 253, 0.2), transparent 50%),
+        radial-gradient(circle at 50% 85%, rgba(21, 50, 94, 0.8), transparent 60%),
+        linear-gradient(180deg, #050a18 0%, #09162e 55%, #060d1f 100%);
+      animation: fallbackPulse 14s ease-in-out infinite alternate;
+    }
+
+    @keyframes fallbackPulse {
+      0% { filter: hue-rotate(0deg) brightness(1); }
+      100% { filter: hue-rotate(10deg) brightness(1.08); }
+    }
+
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    /* Atmospheric Mist & Light Sweep Overlay */
+    .mist-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% 100%, rgba(103, 232, 249, 0.08), transparent 70%),
+        radial-gradient(ellipse 60% 35% at 15% 15%, rgba(196, 181, 253, 0.07), transparent 65%);
+      mix-blend-mode: screen;
+    }
+
+    #page-sweep {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0;
+      background: linear-gradient(105deg, transparent 20%, rgba(103, 232, 249, 0.22) 48%, rgba(255, 255, 255, 0.35) 50%, rgba(196, 181, 253, 0.22) 52%, transparent 80%);
+      transform: translateX(-120%);
+    }
+
+    #burst-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 45;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       LOADING SCREEN (Guaranteed auto-close)
+       ========================================================================= */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at center, #0c1e3d 0%, #050a18 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.4rem;
+      transition: opacity 0.9s var(--ease-cinema), visibility 0.9s ease;
+    }
+
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-orb {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffffff, #67e8f9 45%, rgba(196, 181, 253, 0.2) 75%, transparent);
+      box-shadow: 0 0 40px rgba(103, 232, 249, 0.55), 0 0 80px rgba(196, 181, 253, 0.3);
+      animation: orbBreathe 2.4s ease-in-out infinite;
+    }
+
+    @keyframes orbBreathe {
+      0%, 100% { transform: scale(0.92); opacity: 0.85; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+
+    .loader-text {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      letter-spacing: 0.14em;
+      color: var(--starlight);
+      text-transform: uppercase;
+      font-weight: 400;
+    }
+
+    /* =========================================================================
+       TOP NAVIGATION & CHAPTER PROGRESS
+       ========================================================================= */
+    .top-nav {
+      position: fixed;
+      top: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(5, 10, 24, 0.55);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      max-width: calc(100vw - 1.5rem);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .top-nav::-webkit-scrollbar { display: none; }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.45rem 0.8rem;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.35s var(--ease-cinema);
+      position: relative;
+    }
+
+    .nav-btn:hover {
+      color: var(--starlight);
+    }
+
+    .nav-btn.active {
+      color: var(--midnight);
+      background: linear-gradient(135deg, var(--starlight), var(--cyan));
+      box-shadow: 0 0 18px rgba(103, 232, 249, 0.45);
+    }
+
+    .nav-btn.locked::after {
+      content: '🔒';
+      font-size: 0.62rem;
+      margin-left: 0.3rem;
+      opacity: 0.85;
+    }
+
+    /* =========================================================================
+       3D BOOK STAGE & CHAPTERS
+       ========================================================================= */
+    .stage {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      perspective: 1800px;
+      overflow: hidden;
+    }
+
+    .chapter {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5.5rem 1.5rem 6.2rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform-origin: left center;
+      transform: rotateY(-18deg) scale(0.95) translateZ(-60px);
+      filter: blur(8px);
+      transition:
+        opacity 0.85s var(--ease-cinema),
+        transform 0.95s var(--ease-book),
+        filter 0.8s var(--ease-cinema),
+        visibility 0.85s ease;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(103, 232, 249, 0.3) transparent;
+    }
+
+    .chapter.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: rotateY(0deg) scale(1) translateZ(0);
+      filter: blur(0px);
+      z-index: 12;
+    }
+
+    .chapter.exit-left {
+      opacity: 0;
+      transform-origin: left center;
+      transform: rotateY(-28deg) scale(0.92) translateX(-8%);
+      filter: blur(10px);
+    }
+
+    .chapter.exit-right {
+      opacity: 0;
+      transform-origin: right center;
+      transform: rotateY(28deg) scale(0.92) translateX(8%);
+      filter: blur(10px);
+    }
+
+    .chapter-inner {
+      width: 100%;
+      max-width: 980px;
+      margin: auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Glass Card System */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--glass-border);
+      border-radius: 26px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 0 40px rgba(103, 232, 249, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, transparent 40%, rgba(196, 181, 253, 0.06) 100%);
+    }
+
+    /* Typography */
+    .eyebrow {
+      font-size: 0.75rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 0.85rem;
+      font-weight: 500;
+      text-shadow: 0 0 16px rgba(103, 232, 249, 0.45);
+    }
+
+    .display-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.6rem, 6.2vw, 5.1rem);
+      font-weight: 500;
+      line-height: 1.04;
+      color: var(--starlight);
+      letter-spacing: -0.01em;
+      text-shadow: 0 0 38px rgba(196, 181, 253, 0.28);
+      margin-bottom: 1.15rem;
+    }
+
+    .display-title em {
+      font-style: italic;
+      background: linear-gradient(120deg, #ffffff 0%, #67e8f9 55%, #c4b5fd 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .chapter-title {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4.4vw, 3.4rem);
+      font-weight: 500;
+      color: var(--starlight);
+      line-height: 1.12;
+      margin-bottom: 0.75rem;
+    }
+
+    .subtitle {
+      font-size: clamp(0.95rem, 1.8vw, 1.12rem);
+      color: var(--text-muted);
+      max-width: 600px;
+      line-height: 1.75;
+      font-weight: 300;
+      margin: 0 auto 2rem;
+    }
+
+    /* Stagger reveal elements */
+    .reveal-item {
+      opacity: 0;
+      transform: translateY(24px);
+      filter: blur(6px);
+      transition: opacity 0.85s var(--ease-cinema), transform 0.85s var(--ease-cinema), filter 0.85s var(--ease-cinema);
+    }
+
+    .chapter.active .reveal-item {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    .chapter.active .reveal-item:nth-child(2) { transition-delay: 0.12s; }
+    .chapter.active .reveal-item:nth-child(3) { transition-delay: 0.24s; }
+    .chapter.active .reveal-item:nth-child(4) { transition-delay: 0.36s; }
+    .chapter.active .reveal-item:nth-child(5) { transition-delay: 0.48s; }
+
+    /* Premium Buttons */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      padding: 0.92rem 2.1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.28), rgba(196, 181, 253, 0.28));
+      backdrop-filter: blur(14px);
+      color: var(--starlight);
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 24px rgba(103, 232, 249, 0.22);
+      transition: all 0.38s var(--ease-cinema);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 32px rgba(103, 232, 249, 0.45);
+      border-color: rgba(103, 232, 249, 0.8);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.72rem 1.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(5, 10, 24, 0.45);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--cyan);
+      color: var(--starlight);
+      background: rgba(103, 232, 249, 0.14);
+    }
+
+    .chapter-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      margin-top: 1.8rem;
+    }
+
+    /* =========================================================================
+       CHAPTER 2: A SPECIAL PERSON (ADEL'S PHOTO)
+       ========================================================================= */
+    .special-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 2.5rem;
+      align-items: center;
+      width: 100%;
+      padding: 2.4rem;
+      text-align: left;
+    }
+
+    .photo-frame-wrap {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.25s ease-out;
+    }
+
+    .photo-frame {
+      position: relative;
+      border-radius: 24px;
+      padding: 10px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(103, 232, 249, 0.18), rgba(196, 181, 253, 0.22));
+      box-shadow:
+        0 20px 55px rgba(0, 0, 0, 0.55),
+        0 0 38px rgba(103, 232, 249, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.5);
+      cursor: zoom-in;
+      overflow: hidden;
+    }
+
+    .photo-frame img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      border-radius: 16px;
+      transition: transform 0.6s var(--ease-cinema);
+    }
+
+    .photo-frame:hover img {
+      transform: scale(1.03);
+    }
+
+    .photo-zoom-hint {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(5, 10, 24, 0.7);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      color: var(--starlight);
+      font-size: 0.7rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+    }
+
+    .special-copy p {
+      color: var(--text-main);
+      line-height: 1.85;
+      font-size: 1rem;
+      margin-bottom: 1.1rem;
+      font-weight: 300;
+    }
+
+    .special-traits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 1.4rem;
+    }
+
+    .trait-pill {
+      padding: 0.42rem 0.95rem;
+      border-radius: 999px;
+      background: rgba(103, 232, 249, 0.1);
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      color: var(--cyan);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+    }
+
+    /* =========================================================================
+       CHAPTER 3: LITTLE MEMORIES
+       ========================================================================= */
+    .memories-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 1.25rem;
+      width: 100%;
+      margin-top: 0.8rem;
+    }
+
+    .memory-card {
+      padding: 1.8rem 1.5rem;
+      text-align: left;
+      transition: transform 0.45s var(--ease-cinema), border-color 0.45s ease;
+    }
+
+    .memory-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(103, 232, 249, 0.55);
+    }
+
+    .memory-num {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      color: var(--cyan);
+      line-height: 1;
+      margin-bottom: 0.7rem;
+      opacity: 0.85;
+    }
+
+    .memory-card h3 {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      color: var(--starlight);
+      margin-bottom: 0.55rem;
+      font-weight: 500;
+    }
+
+    .memory-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      font-weight: 300;
+    }
+
+    /* =========================================================================
+       CHAPTER 4: MINI GAMES HUB
+       ========================================================================= */
+    .games-status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .game-badge {
+      padding: 0.45rem 1rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      letter-spacing: 0.05em;
+      background: rgba(5, 10, 24, 0.5);
+      border: 1px solid var(--glass-border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      transition: all 0.35s ease;
+    }
+
+    .game-badge.done {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(103, 232, 249, 0.14);
+      box-shadow: 0 0 18px rgba(103, 232, 249, 0.2);
+    }
+
+    .game-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .game-tab {
+      padding: 0.6rem 1.25rem;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(12, 30, 61, 0.45);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .game-tab.active {
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.25), rgba(196, 181, 253, 0.25));
+      border-color: var(--cyan);
+      color: var(--starlight);
+      box-shadow: 0 0 20px rgba(103, 232, 249, 0.25);
+    }
+
+    .game-stage {
+      width: 100%;
+      max-width: 720px;
+      padding: 2rem;
+      min-height: 330px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-pane {
+      display: none;
+      width: 100%;
+      animation: fadeSlide 0.45s var(--ease-cinema);
+    }
+
+    .game-pane.active {
+      display: block;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Quiz Game */
+    .quiz-progress {
+      font-size: 0.78rem;
+      color: var(--cyan);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+    }
+
+    .quiz-question {
+      font-family: var(--font-display);
+      font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+      color: var(--starlight);
+      margin-bottom: 1.4rem;
+      line-height: 1.35;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+    }
+
+    .quiz-opt {
+      padding: 0.9rem 1rem;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(5, 10, 24, 0.48);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.28s ease;
+    }
+
+    .quiz-opt:hover {
+      border-color: var(--cyan);
+      background: rgba(103, 232, 249, 0.12);
+    }
+
+    .quiz-opt.correct {
+      border-color: #34d399;
+      background: rgba(52, 211, 153, 0.22);
+      color: #ecfdf5;
+    }
+
+    .quiz-opt.wrong {
+      border-color: #fb7185;
+      background: rgba(251, 113, 133, 0.2);
+    }
+
+    /* Memory Match */
+    .memory-board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+      max-width: 420px;
+      margin: 1rem auto 1.25rem;
+    }
+
+    .mem-card {
+      aspect-ratio: 1 / 1;
+      perspective: 700px;
+      cursor: pointer;
+    }
+
+    .mem-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.55s var(--ease-cinema);
+    }
+
+    .mem-card.flipped .mem-card-inner,
+    .mem-card.matched .mem-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .mem-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+    }
+
+    .mem-front {
+      background: linear-gradient(145deg, rgba(21, 50, 94, 0.8), rgba(12, 30, 61, 0.9));
+      border: 1px solid rgba(196, 181, 253, 0.28);
+      color: rgba(103, 232, 249, 0.65);
+      font-size: 1.1rem;
+    }
+
+    .mem-back {
+      background: linear-gradient(145deg, rgba(103, 232, 249, 0.22), rgba(196, 181, 253, 0.26));
+      border: 1px solid rgba(103, 232, 249, 0.6);
+      transform: rotateY(180deg);
+      box-shadow: 0 0 20px rgba(103, 232, 249, 0.25);
+    }
+
+    /* Find the Secret */
+    .secret-arena {
+      position: relative;
+      width: 100%;
+      height: 250px;
+      border-radius: 20px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 25% 30%, rgba(103, 232, 249, 0.16), transparent 45%),
+        radial-gradient(circle at 75% 70%, rgba(196, 181, 253, 0.18), transparent 50%),
+        linear-gradient(180deg, #060f24 0%, #0d2247 100%);
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      margin: 0.9rem 0;
+      cursor: crosshair;
+    }
+
+    .decoy-star {
+      position: absolute;
+      color: rgba(248, 250, 252, 0.55);
+      font-size: 1rem;
+      user-select: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .decoy-star:hover {
+      transform: scale(1.25);
+      color: #fff;
+    }
+
+    .secret-object {
+      position: absolute;
+      font-size: 1.55rem;
+      cursor: pointer;
+      filter: drop-shadow(0 0 10px rgba(103, 232, 249, 0.85));
+      animation: secretGlow 2.4s ease-in-out infinite;
+      transition: transform 0.3s ease;
+    }
+
+    .secret-object:hover {
+      transform: scale(1.3);
+    }
+
+    @keyframes secretGlow {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+
+    .game-feedback {
+      font-size: 0.9rem;
+      color: var(--cyan);
+      min-height: 1.4rem;
+      margin-top: 0.5rem;
+    }
+
+    /* =========================================================================
+       CHAPTER 5: SECRET LETTER
+       ========================================================================= */
+    .letter-lock-box {
+      padding: 2.5rem 2rem;
+      max-width: 540px;
+      width: 100%;
+    }
+
+    .envelope-wrap {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .envelope-wrap.unlocked {
+      display: flex;
+    }
+
+    .envelope-btn {
+      width: 240px;
+      height: 155px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(21, 50, 94, 0.85), rgba(12, 30, 61, 0.95));
+      border: 1px solid rgba(103, 232, 249, 0.48);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 36px rgba(103, 232, 249, 0.22);
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      color: var(--starlight);
+      transition: transform 0.45s var(--ease-cinema), box-shadow 0.45s ease;
+    }
+
+    .envelope-btn:hover {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6), 0 0 44px rgba(196, 181, 253, 0.4);
+    }
+
+    .envelope-seal {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff, #67e8f9 55%, #8b5cf6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      box-shadow: 0 0 22px rgba(103, 232, 249, 0.6);
+    }
+
+    .letter-paper {
+      display: none;
+      width: 100%;
+      padding: 2.6rem 2.4rem;
+      text-align: left;
+      background: linear-gradient(160deg, rgba(12, 30, 61, 0.72), rgba(5, 10, 24, 0.88));
+      border: 1px solid rgba(196, 181, 253, 0.35);
+      border-radius: 24px;
+      box-shadow: 0 28px 75px rgba(0, 0, 0, 0.55), 0 0 45px rgba(103, 232, 249, 0.14);
+      animation: letterReveal 1s var(--ease-cinema) forwards;
+    }
+
+    .letter-paper.open {
+      display: block;
+    }
+
+    @keyframes letterReveal {
+      from { opacity: 0; transform: translateY(30px) scale(0.96); filter: blur(8px); }
+      to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+
+    .letter-paper h3 {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      color: var(--starlight);
+      margin-bottom: 1.2rem;
+      font-style: italic;
+    }
+
+    .letter-paper p {
+      color: var(--text-main);
+      line-height: 1.9;
+      font-size: 0.98rem;
+      margin-bottom: 1.15rem;
+      font-weight: 300;
+    }
+
+    .letter-sign {
+      margin-top: 1.8rem;
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      color: var(--cyan);
+      font-style: italic;
+    }
+
+    /* =========================================================================
+       CHAPTER 6: FINAL SCENE
+       ========================================================================= */
+    .final-halo {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      margin: 0 auto 1.8rem;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(103, 232, 249, 0.55) 35%, rgba(196, 181, 253, 0.2) 65%, transparent 75%);
+      box-shadow: 0 0 65px rgba(103, 232, 249, 0.55), 0 0 110px rgba(196, 181, 253, 0.35);
+      animation: haloPulse 4s ease-in-out infinite;
+    }
+
+    @keyframes haloPulse {
+      0%, 100% { transform: scale(0.94); opacity: 0.85; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+
+    /* =========================================================================
+       PREMIUM MUSIC PLAYER (No official Spotify logo)
+       ========================================================================= */
+    .music-player {
+      position: fixed;
+      right: 1.4rem;
+      bottom: 1.4rem;
+      z-index: 35;
+      width: 286px;
+      padding: 0.9rem 1rem;
+      border-radius: 20px;
+      background: rgba(5, 10, 24, 0.68);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5), 0 0 28px rgba(103, 232, 249, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      transition: all 0.35s ease;
+    }
+
+    .mp-top {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .mp-art {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    .mp-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mp-title {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--starlight);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mp-artist {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mp-play-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--starlight), var(--cyan));
+      color: var(--midnight);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 0 18px rgba(103, 232, 249, 0.45);
+      transition: transform 0.25s ease;
+      font-size: 0.85rem;
+    }
+
+    .mp-play-btn:hover {
+      transform: scale(1.08);
+    }
+
+    .mp-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .mp-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+      flex: 1;
+    }
+
+    .mp-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(103, 232, 249, 0.8);
+    }
+
+    .mp-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .mp-vol-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 0;
+    }
+
+    /* =========================================================================
+       PHOTO LIGHTBOX
+       ========================================================================= */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 6, 15, 0.92);
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: all 0.4s ease;
+    }
+
+    #lightbox.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #lightbox img {
+      max-width: 92vw;
+      max-height: 86vh;
+      border-radius: 20px;
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.7), 0 0 50px rgba(103, 232, 249, 0.25);
+    }
+
+    .lb-close {
+      position: absolute;
+      top: 1.5rem;
+      right: 1.5rem;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: rgba(12, 30, 61, 0.7);
+      color: var(--starlight);
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       RESPONSIVE DESIGN
+       ========================================================================= */
+    @media (max-width: 820px) {
+      .special-grid {
+        grid-template-columns: 1fr;
+        gap: 1.6rem;
+        padding: 1.6rem;
+        text-align: center;
+      }
+
+      .photo-frame-wrap {
+        max-width: 245px;
+        margin: 0 auto;
+      }
+
+      .special-traits {
+        justify-content: center;
+      }
+
+      .quiz-options {
+        grid-template-columns: 1fr;
+      }
+
+      .music-player {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: 0.75rem;
+        width: auto;
+        padding: 0.65rem 0.9rem;
+        border-radius: 16px;
+        gap: 0.35rem;
+      }
+
+      .mp-bottom {
+        display: none;
+      }
+
+      .chapter {
+        padding: 5rem 1rem 6.8rem;
+      }
+
+      .letter-paper {
+        padding: 1.8rem 1.4rem;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .memory-board {
+        gap: 0.5rem;
+      }
+      .mem-face {
+        font-size: 1.4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-fallback"></div>
+  <canvas id="webgl-canvas"></canvas>
+  <div class="mist-overlay"></div>
+  <div id="page-sweep"></div>
+  <canvas id="burst-canvas"></canvas>
+
+  <!-- Loading Screen -->
+  <div id="loader">
+    <div class="loader-orb"></div>
+    <div class="loader-text">A Little World for Adel</div>
+  </div>
+
+  <!-- Top Navigation -->
+  <nav class="top-nav" aria-label="Chapter navigation">
+    <button class="nav-btn active" data-target="0">Opening</button>
+    <button class="nav-btn" data-target="1">Adel</button>
+    <button class="nav-btn" data-target="2">Memories</button>
+    <button class="nav-btn" data-target="3">Games</button>
+    <button class="nav-btn locked" id="nav-letter" data-target="4">Letter</button>
+    <button class="nav-btn" data-target="5">Finale</button>
+  </nav>
+
+  <!-- Main 3D Stage -->
+  <main class="stage">
+    <!-- CHAPTER 1: OPENING -->
+    <section class="chapter active" id="ch-0">
+      <div class="chapter-inner">
+        <div class="eyebrow reveal-item">Exclusive Digital Keepsake</div>
+        <h1 class="display-title reveal-item">A Little World<br />for <em>Adel</em></h1>
+        <p class="subtitle reveal-item">
+          Di antara jutaan cahaya malam, ada satu sudut kecil yang sengaja dibuat tenang, lembut, dan penuh kejutan—hanya untuk kamu.
+        </p>
+        <div class="chapter-actions reveal-item">
+          <button class="btn-primary" onclick="goToChapter(1); triggerBurst();">
+            <span>Mulai Perjalanan</span>
+            <span>✦</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 2: A SPECIAL PERSON -->
+    <section class="chapter" id="ch-1">
+      <div class="chapter-inner">
+        <div class="glass-panel special-grid reveal-item">
+          <div class="photo-frame-wrap" id="tilt-card">
+            <div class="photo-frame" id="open-lightbox" title="Klik untuk memperbesar">
+              <img src="adel.jpg" alt="Adel" />
+              <div class="photo-zoom-hint">⤢ Perbesar</div>
+            </div>
+          </div>
+          <div class="special-copy">
+            <div class="eyebrow">Chapter I · A Special Person</div>
+            <h2 class="chapter-title">Seseorang yang <em>Menenangkan</em></h2>
+            <p>
+              Ada orang-orang yang hadir seperti senja—datang tanpa suara bising, tapi entah bagaimana membuat seluruh langit terasa lebih hangat dan layak dipandang lebih lama.
+            </p>
+            <p>
+              Bagi banyak momen yang sempat terasa rumit, kehadiranmu adalah ruang tenang yang selalu berhasil mengembalikan senyum dengan cara yang sederhana.
+            </p>
+            <div class="special-traits">
+              <span class="trait-pill">✦ Hangat & Tulus</span>
+              <span class="trait-pill">✦ Senyum Menenangkan</span>
+              <span class="trait-pill">✦ Selalu Berkesan</span>
+            </div>
+            <div class="chapter-actions" style="justify-content: flex-start;">
+              <button class="btn-primary" onclick="goToChapter(2)">Lanjut ke Memories →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 3: LITTLE MEMORIES -->
+    <section class="chapter" id="ch-2">
+      <div class="chapter-inner">
+        <div class="eyebrow reveal-item">Chapter II · Little Memories</div>
+        <h2 class="chapter-title reveal-item">Potongan Kecil yang <em>Berarti</em></h2>
+        <p class="subtitle reveal-item">Bukan selalu soal hal-hal besar, melainkan detail kecil yang diam-diam paling ingin dijaga.</p>
+        <div class="memories-grid reveal-item">
+          <div class="glass-panel memory-card">
+            <div class="memory-num">01</div>
+            <h3>Tawa Pertama</h3>
+            <p>Cara sederhana kamu menertawakan hal-hal kecil yang seketika membuat suasana terasa jauh lebih ringan.</p>
+          </div>
+          <div class="glass-panel memory-card">
+            <div class="memory-num">02</div>
+            <h3>Percakapan Malam</h3>
+            <p>Obrolan santai tanpa batas waktu yang entah mengapa selalu terasa terlalu cepat saat harus diakhiri.</p>
+          </div>
+          <div class="glass-panel memory-card">
+            <div class="memory-num">03</div>
+            <h3>Perhatian Kecil</h3>
+            <p>Pertanyaan singkat seperti "sudah makan?" atau "hati-hati di jalan" yang selalu terasa paling tulus.</p>
+          </div>
+        </div>
+        <div class="chapter-actions reveal-item">
+          <button class="btn-secondary" onclick="goToChapter(1)">← Kembali</button>
+          <button class="btn-primary" onclick="goToChapter(3)">Mainkan Mini Games →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 4: MINI GAMES -->
+    <section class="chapter" id="ch-3">
+      <div class="chapter-inner">
+        <div class="eyebrow reveal-item">Chapter III · Interactive Games</div>
+        <h2 class="chapter-title reveal-item">Tiga Kunci <em>Rahasia</em></h2>
+        <p class="subtitle reveal-item" style="margin-bottom: 1rem;">
+          Selesaikan ketiga permainan kecil ini untuk membuka Surat Rahasia yang tersimpan di chapter berikutnya.
+        </p>
+
+        <div class="games-status-bar reveal-item">
+          <div class="game-badge" id="badge-quiz"><span>○</span> Guess About Adel</div>
+          <div class="game-badge" id="badge-memory"><span>○</span> Memory Match</div>
+          <div class="game-badge" id="badge-secret"><span>○</span> Find the Secret</div>
+        </div>
+
+        <div class="game-tabs reveal-item">
+          <button class="game-tab active" data-game="quiz">1. Guess About Adel</button>
+          <button class="game-tab" data-game="memory">2. Memory Match</button>
+          <button class="game-tab" data-game="secret">3. Find the Secret</button>
+        </div>
+
+        <div class="glass-panel game-stage reveal-item">
+          <!-- Game 1: Quiz -->
+          <div class="game-pane active" id="pane-quiz">
+            <div class="quiz-progress" id="quiz-progress">Pertanyaan 1 / 5</div>
+            <div class="quiz-question" id="quiz-question"></div>
+            <div class="quiz-options" id="quiz-options"></div>
+            <div class="game-feedback" id="quiz-feedback"></div>
+            <div style="margin-top: 0.9rem;">
+              <button class="btn-secondary" onclick="initQuiz()">Ulangi Quiz</button>
+            </div>
+          </div>
+
+          <!-- Game 2: Memory Match -->
+          <div class="game-pane" id="pane-memory">
+            <div class="quiz-progress" id="mem-status">Cocokkan 6 pasang simbol malam</div>
+            <div class="memory-board" id="memory-board"></div>
+            <div class="game-feedback" id="mem-feedback"></div>
+            <div style="margin-top: 0.7rem;">
+              <button class="btn-secondary" onclick="initMemory()">Acak Ulang Kartu</button>
+            </div>
+          </div>
+
+          <!-- Game 3: Find the Secret -->
+          <div class="game-pane" id="pane-secret">
+            <div class="quiz-progress">Petunjuk: Cari bintang kunci biru yang bersinar paling lembut (💎)</div>
+            <div class="secret-arena" id="secret-arena"></div>
+            <div class="game-feedback" id="secret-feedback">Sentuh objek rahasia di langit malam...</div>
+            <div style="margin-top: 0.7rem;">
+              <button class="btn-secondary" onclick="initSecret()">Acak Posisi Rahasia</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chapter-actions reveal-item">
+          <button class="btn-secondary" onclick="goToChapter(2)">← Kembali</button>
+          <button class="btn-primary" id="btn-to-letter" onclick="goToChapter(4)">Buka Secret Letter →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 5: SECRET LETTER -->
+    <section class="chapter" id="ch-4">
+      <div class="chapter-inner">
+        <div class="eyebrow reveal-item">Chapter IV · Secret Letter</div>
+        <h2 class="chapter-title reveal-item">Surat Kecil <em>untukmu</em></h2>
+
+        <!-- Locked State -->
+        <div class="glass-panel letter-lock-box reveal-item" id="letter-locked">
+          <div style="font-size: 2.5rem; margin-bottom: 0.9rem;">🔒</div>
+          <h3 style="font-family: var(--font-display); font-size: 1.8rem; margin-bottom: 0.6rem;">Masih Terkunci</h3>
+          <p class="subtitle" style="margin-bottom: 1.4rem;">
+            Selesaikan ketiga mini game di chapter sebelumnya untuk membuka surat rahasia ini.
+          </p>
+          <button class="btn-primary" onclick="goToChapter(3)">Kembali ke Mini Games</button>
+        </div>
+
+        <!-- Unlocked Envelope -->
+        <div class="envelope-wrap" id="envelope-wrap">
+          <p class="subtitle" id="envelope-hint" style="margin-bottom: 1.4rem;">
+            Ketiga kunci telah terkumpul. Klik segel cahaya di bawah ini untuk membuka suratnya.
+          </p>
+          <button class="envelope-btn" id="open-envelope-btn" onclick="openLetter()">
+            <div class="envelope-seal">✦</div>
+            <span style="font-family: var(--font-display); font-size: 1.25rem; letter-spacing: 0.06em;">Untuk Adel</span>
+          </button>
+
+          <article class="letter-paper" id="letter-paper">
+            <h3>Hai Adel,</h3>
+            <p>
+              Kalau kamu sudah sampai di halaman ini, berarti kamu benar-benar meluangkan waktu untuk menjelajahi dunia kecil yang sengaja aku buat khusus untukmu. Terima kasih ya.
+            </p>
+            <p>
+              Aku mungkin tidak selalu pandai merangkai kata yang terdengar puitis setiap hari, tapi aku selalu ingin kamu tahu bahwa kehadiranmu itu sangat berarti. Di tengah hari-hari yang kadang terasa cepat dan melelahkan, kamu selalu punya cara sendiri untuk membuat segalanya terasa lebih tenang.
+            </p>
+            <p>
+              Semoga ke mana pun langkahmu pergi nanti, kamu selalu dikelilingi hal-hal baik, tawa yang tulus, dan alasan-alasan indah untuk terus tersenyum. Tetaplah menjadi Adel yang hangat, apa adanya, dan menenangkan.
+            </p>
+            <div class="letter-sign">— Dari seseorang yang selalu mengagumimu</div>
+            <div class="chapter-actions" style="justify-content: flex-start;">
+              <button class="btn-primary" onclick="goToChapter(5); triggerBurst();">Menuju Final Chapter →</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER 6: FINAL SCENE -->
+    <section class="chapter" id="ch-5">
+      <div class="chapter-inner">
+        <div class="final-halo reveal-item"></div>
+        <div class="eyebrow reveal-item">Final Chapter · Always</div>
+        <h2 class="display-title reveal-item" style="font-size: clamp(2.2rem, 5vw, 4.2rem);">
+          Terima kasih telah<br /><em>menjadi dirimu</em>
+        </h2>
+        <p class="subtitle reveal-item">
+          Dunia kecil ini akan selalu terbuka kapan pun kamu ingin kembali dan tersenyum sejenak di bawah langit malam yang sama.
+        </p>
+        <div class="chapter-actions reveal-item">
+          <button class="btn-primary" onclick="triggerBurst(); goToChapter(0);">↺ Ulangi Pengalaman</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Premium Music Player (Spotify-inspired layout, no official logo) -->
+  <aside class="music-player" aria-label="Music player">
+    <div class="mp-top">
+      <img src="adel.jpg" alt="Artwork Adel" class="mp-art" />
+      <div class="mp-meta">
+        <div class="mp-title">Midnight for Adel</div>
+        <div class="mp-artist">Special Soundtrack</div>
+      </div>
+      <button class="mp-play-btn" id="mp-play" title="Play / Pause">▶</button>
+    </div>
+    <div class="mp-progress-wrap">
+      <span id="mp-current">0:00</span>
+      <input type="range" class="mp-slider" id="mp-seek" min="0" max="100" value="0" />
+      <span id="mp-duration">0:00</span>
+    </div>
+    <div class="mp-bottom">
+      <button class="mp-vol-btn" id="mp-mute" title="Mute / Unmute">🔊</button>
+      <input type="range" class="mp-slider" id="mp-volume" min="0" max="1" step="0.01" value="0.7" />
+    </div>
+    <audio id="bg-audio" src="music.mp3" preload="metadata"></audio>
+  </aside>
+
+  <!-- Photo Lightbox -->
+  <div id="lightbox" aria-hidden="true">
+    <button class="lb-close" id="close-lightbox" aria-label="Tutup">×</button>
+    <img src="adel.jpg" alt="Foto Adel diperbesar" />
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. EDITABLE DATA (Mudah diubah sesuai keinginan)
+       ========================================================================= */
+    const QUIZ_DATA = [
+      {
+        q: 'Suasana langit mana yang paling cocok menggambarkan Adel?',
+        opts: ['Malam aurora yang tenang', 'Siang terik di jalan raya', 'Mendung tanpa cahaya', 'Badai petir'],
+        ans: 0
+      },
+      {
+        q: 'Hal sederhana apa yang paling mudah membuat suasana jadi hangat?',
+        opts: ['Hening tanpa sapaan', 'Senyum tulus dari Adel', 'Macet di lampu merah', 'Baterai HP habis'],
+        ans: 1
+      },
+      {
+        q: 'Momen obrolan paling berkesan biasanya terjadi saat...',
+        opts: ['Terburu-buru', 'Obrolan santai di malam hari', 'Sinyal hilang terus', 'Lupa balas pesan'],
+        ans: 1
+      },
+      {
+        q: 'Warna yang paling menggambarkan nuansa dunia kecil ini?',
+        opts: ['Abu-abu polos', 'Cokelat kusam', 'Midnight blue & soft cyan', 'Merah menyala'],
+        ans: 2
+      },
+      {
+        q: 'Apa tujuan utama dibuatnya website ini?',
+        opts: ['Tugas kuliah biasa', 'Template kosong', 'Mengabadikan rasa kagum untuk Adel', 'Iklan produk'],
+        ans: 2
+      }
+    ];
+
+    /* =========================================================================
+       2. GLOBAL STATE & LOADER
+       ========================================================================= */
+    let currentChapter = 0;
+    const totalChapters = 6;
+    const gameDone = { quiz: false, memory: false, secret: false };
+    let cameraTargetZ = 5.2;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initWebGL();
+      initTiltEffect();
+      initLightbox();
+      initMusicPlayer();
+      initGameTabs();
+      initQuiz();
+      initMemory();
+      initSecret();
+      bindNav();
+
+      setTimeout(() => {
+        const loader = document.getElementById('loader');
+        if (loader) loader.classList.add('hidden');
+      }, 950);
+    });
+
+    /* =========================================================================
+       3. CHAPTER NAVIGATION & 3D BOOK TRANSITION
+       ========================================================================= */
+    function bindNav() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = Number(btn.dataset.target);
+          goToChapter(target);
+        });
+      });
+    }
+
+    function goToChapter(index) {
+      if (index < 0 || index >= totalChapters || index === currentChapter) return;
+      const prevEl = document.getElementById(`ch-${currentChapter}`);
+      const nextEl = document.getElementById(`ch-${index}`);
+      const dir = index > currentChapter ? 'exit-left' : 'exit-right';
+
+      prevEl.classList.remove('active');
+      prevEl.classList.add(dir);
+      setTimeout(() => prevEl.classList.remove('exit-left', 'exit-right'), 950);
+
+      nextEl.classList.add('active');
+      nextEl.scrollTop = 0;
+      currentChapter = index;
+
+      // Update camera depth for WebGL scene
+      cameraTargetZ = index === 5 ? 3.2 : 5.2 - index * 0.22;
+
+      // Sweep light effect
+      const sweep = document.getElementById('page-sweep');
+      if (typeof gsap !== 'undefined') {
+        gsap.fromTo(sweep,
+          { x: '-110%', opacity: 0.9 },
+          { x: '110%', opacity: 0, duration: 0.95, ease: 'power2.inOut' }
+        );
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.target) === index);
+      });
+    }
+
+    /* =========================================================================
+       4. WEBGL SHADER SCENE (Aurora + Ocean Water + Stars)
+       ========================================================================= */
+    function initWebGL() {
+      const canvas = document.getElementById('webgl-canvas');
+      if (typeof THREE === 'undefined' || !canvas) return;
+      try {
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 0.2, 5.2);
+
+        // Aurora & Water Shader Plane
+        const shaderGeo = new THREE.PlaneGeometry(24, 14, 1, 1);
+        const uniforms = {
+          uTime: { value: 0 },
+          uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+          uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+        };
+
+        const shaderMat = new THREE.ShaderMaterial({
+          uniforms,
+          transparent: true,
+          depthWrite: false,
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            uniform vec2 uMouse;
+            varying vec2 vUv;
+
+            void main() {
+              vec2 uv = vUv;
+              vec2 m = uMouse - 0.5;
+
+              // Midnight to Ocean gradient
+              vec3 midnight = vec3(0.02, 0.04, 0.10);
+              vec3 ocean = vec3(0.05, 0.12, 0.25);
+              vec3 cyan = vec3(0.40, 0.91, 0.97);
+              vec3 lavender = vec3(0.77, 0.71, 0.99);
+
+              vec3 col = mix(ocean, midnight, smoothstep(0.0, 0.85, uv.y));
+
+              // Aurora ribbons
+              float wave1 = sin(uv.x * 4.5 + uTime * 0.28 + m.x * 1.4) * 0.08 + sin(uv.x * 9.0 - uTime * 0.2) * 0.03;
+              float aurora1 = exp(-pow((uv.y - (0.68 + wave1)) * 6.5, 2.0));
+              col += cyan * aurora1 * 0.26;
+
+              float wave2 = cos(uv.x * 3.8 - uTime * 0.22 + m.y * 1.2) * 0.09;
+              float aurora2 = exp(-pow((uv.y - (0.76 + wave2)) * 5.8, 2.0));
+              col += lavender * aurora2 * 0.22;
+
+              // Reflective water shimmer at bottom
+              if (uv.y < 0.34) {
+                float ripple = sin(uv.y * 65.0 - uTime * 1.8 + sin(uv.x * 18.0 + uTime) * 1.5);
+                float mask = (0.34 - uv.y) * 2.2;
+                col += mix(cyan, lavender, 0.45) * (ripple * 0.5 + 0.5) * 0.07 * mask;
+              }
+
+              // Soft mouse glow
+              float d = length(uv - uMouse);
+              col += cyan * exp(-d * 4.2) * 0.10;
+
+              gl_FragColor = vec4(col, 0.92);
+            }
+          `
+        });
+
+        const bgPlane = new THREE.Mesh(shaderGeo, shaderMat);
+        bgPlane.position.z = -4.5;
+        scene.add(bgPlane);
+
+        // Floating 3D Stars & Luminous Particles
+        const count = 420;
+        const pos = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 18;
+          pos[i * 3 + 1] = (Math.random() - 0.5) * 11;
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 8 - 1;
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xcffafe,
+          size: 0.045,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending
+        });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        let mouseX = 0, mouseY = 0;
+        const onMove = (x, y) => {
+          mouseX = (x / window.innerWidth) - 0.5;
+          mouseY = (y / window.innerHeight) - 0.5;
+          uniforms.uMouse.value.x = x / window.innerWidth;
+          uniforms.uMouse.value.y = 1.0 - (y / window.innerHeight);
+        };
+        window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY), { passive: true });
+        window.addEventListener('touchmove', e => {
+          if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+        });
+
+        const clock = new THREE.Clock();
+        const animate = () => {
+          requestAnimationFrame(animate);
+          const t = clock.getElapsedTime();
+          uniforms.uTime.value = t;
+          stars.rotation.y = t * 0.025 + mouseX * 0.25;
+          stars.rotation.x = mouseY * 0.12;
+          camera.position.z += (cameraTargetZ - camera.position.z) * 0.04;
+          camera.position.x += (mouseX * 0.55 - camera.position.x) * 0.05;
+          camera.position.y += (-mouseY * 0.35 + 0.2 - camera.position.y) * 0.05;
+          renderer.render(scene, camera);
+        };
+        animate();
+      } catch (err) {
+        console.warn('WebGL fallback active:', err);
+      }
+    }
+
+    /* =========================================================================
+       5. CELEBRATION PARTICLE BURST
+       ========================================================================= */
+    function triggerBurst() {
+      const c = document.getElementById('burst-canvas');
+      if (!c) return;
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      const ctx = c.getContext('2d');
+      const parts = Array.from({ length: 48 }, () => ({
+        x: c.width / 2,
+        y: c.height / 2,
+        vx: (Math.random() - 0.5) * 11,
+        vy: (Math.random() - 0.5) * 11 - 2,
+        r: Math.random() * 3.5 + 1.5,
+        a: 1,
+        col: Math.random() > 0.5 ? '#67e8f9' : '#c4b5fd'
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        let alive = false;
+        parts.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12;
+          p.a -= 0.018;
+          if (p.a > 0) {
+            alive = true;
+            ctx.globalAlpha = p.a;
+            ctx.fillStyle = p.col;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        if (alive) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, c.width, c.height);
+      }
+      draw();
+    }
+
+    /* =========================================================================
+       6. PHOTO TILT & LIGHTBOX
+       ========================================================================= */
+    function initTiltEffect() {
+      const card = document.getElementById('tilt-card');
+      if (!card) return;
+      card.addEventListener('mousemove', e => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 12}deg)`;
+      });
+      card.addEventListener('mouseleave', () => {
+        card.style.transform = 'rotateY(0deg) rotateX(0deg)';
+      });
+    }
+
+    function initLightbox() {
+      const lb = document.getElementById('lightbox');
+      document.getElementById('open-lightbox').addEventListener('click', () => lb.classList.add('open'));
+      document.getElementById('close-lightbox').addEventListener('click', () => lb.classList.remove('open'));
+      lb.addEventListener('click', e => {
+        if (e.target === lb) lb.classList.remove('open');
+      });
+    }
+
+    /* =========================================================================
+       7. MUSIC PLAYER (No autoplay before click)
+       ========================================================================= */
+    function initMusicPlayer() {
+      const audio = document.getElementById('bg-audio');
+      const playBtn = document.getElementById('mp-play');
+      const seek = document.getElementById('mp-seek');
+      const vol = document.getElementById('mp-volume');
+      const muteBtn = document.getElementById('mp-mute');
+      const curEl = document.getElementById('mp-current');
+      const durEl = document.getElementById('mp-duration');
+
+      const fmt = s => {
+        if (!isFinite(s)) return '0:00';
+        const m = Math.floor(s / 60);
+        const sec = Math.floor(s % 60).toString().padStart(2, '0');
+        return `${m}:${sec}`;
+      };
+
+      audio.volume = 0.7;
+
+      playBtn.addEventListener('click', () => {
+        if (audio.paused) {
+          audio.play().then(() => { playBtn.textContent = '❚❚'; }).catch(() => {});
+        } else {
+          audio.pause();
+          playBtn.textContent = '▶';
+        }
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        durEl.textContent = fmt(audio.duration);
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        if (audio.duration) {
+          seek.value = (audio.currentTime / audio.duration) * 100;
+          curEl.textContent = fmt(audio.currentTime);
+        }
+      });
+
+      seek.addEventListener('input', () => {
+        if (audio.duration) audio.currentTime = (seek.value / 100) * audio.duration;
+      });
+
+      vol.addEventListener('input', () => {
+        audio.volume = vol.value;
+        audio.muted = vol.value == 0;
+        muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      });
+
+      muteBtn.addEventListener('click', () => {
+        audio.muted = !audio.muted;
+        muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      });
+    }
+
+    /* =========================================================================
+       8. MINI GAMES & SECRET LETTER UNLOCK
+       ========================================================================= */
+    function initGameTabs() {
+      document.querySelectorAll('.game-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const g = tab.dataset.game;
+          document.querySelectorAll('.game-tab').forEach(t => t.classList.toggle('active', t === tab));
+          document.querySelectorAll('.game-pane').forEach(p => p.classList.toggle('active', p.id === `pane-${g}`));
+        });
+      });
+    }
+
+    function markGameDone(key) {
+      gameDone[key] = true;
+      const badge = document.getElementById(`badge-${key}`);
+      if (badge) {
+        badge.classList.add('done');
+        badge.querySelector('span').textContent = '✦';
+      }
+      triggerBurst();
+
+      if (gameDone.quiz && gameDone.memory && gameDone.secret) {
+        document.getElementById('nav-letter').classList.remove('locked');
+        document.getElementById('letter-locked').style.display = 'none';
+        document.getElementById('envelope-wrap').classList.add('unlocked');
+      }
+    }
+
+    // Game 1: Quiz
+    let qIdx = 0;
+    let qScore = 0;
+    function initQuiz() {
+      qIdx = 0;
+      qScore = 0;
+      renderQuiz();
+    }
+
+    function renderQuiz() {
+      const prog = document.getElementById('quiz-progress');
+      const qEl = document.getElementById('quiz-question');
+      const optsEl = document.getElementById('quiz-options');
+      const fb = document.getElementById('quiz-feedback');
+      fb.textContent = '';
+
+      if (qIdx >= QUIZ_DATA.length) {
+        prog.textContent = 'Selesai!';
+        qEl.textContent = `Kamu menjawab benar ${qScore} dari ${QUIZ_DATA.length} pertanyaan.`;
+        optsEl.innerHTML = '';
+        fb.textContent = 'Kunci pertama berhasil terbuka!';
+        markGameDone('quiz');
+        return;
+      }
+
+      const item = QUIZ_DATA[qIdx];
+      prog.textContent = `Pertanyaan ${qIdx + 1} / ${QUIZ_DATA.length}`;
+      qEl.textContent = item.q;
+      optsEl.innerHTML = '';
+      item.opts.forEach((optText, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt';
+        b.textContent = optText;
+        b.onclick = () => {
+          document.querySelectorAll('.quiz-opt').forEach(x => x.disabled = true);
+          if (i === item.ans) {
+            b.classList.add('correct');
+            qScore++;
+            fb.textContent = 'Benar sekali! ✨';
+          } else {
+            b.classList.add('wrong');
+            fb.textContent = 'Hampir tepat—lanjut ke pertanyaan berikutnya ya!';
+          }
+          setTimeout(() => { qIdx++; renderQuiz(); }, 750);
+        };
+        optsEl.appendChild(b);
+      });
+    }
+
+    // Game 2: Memory Match
+    const MEM_ICONS = ['🌙', '✨', '🌊', '💙', '🦋', '🪐'];
+    let memFlipped = [];
+    let memMatched = 0;
+
+    function initMemory() {
+      const board = document.getElementById('memory-board');
+      const fb = document.getElementById('mem-feedback');
+      const st = document.getElementById('mem-status');
+      board.innerHTML = '';
+      fb.textContent = '';
+      memFlipped = [];
+      memMatched = 0;
+      st.textContent = 'Cocokkan 6 pasang simbol malam';
+
+      const deck = [...MEM_ICONS, ...MEM_ICONS].sort(() => Math.random() - 0.5);
+      deck.forEach(icon => {
+        const card = document.createElement('div');
+        card.className = 'mem-card';
+        card.dataset.icon = icon;
+        card.innerHTML = `
+          <div class="mem-card-inner">
+            <div class="mem-face mem-front">✦</div>
+            <div class="mem-face mem-back">${icon}</div>
+          </div>
+        `;
+        card.onclick = () => flipMemCard(card);
+        board.appendChild(card);
+      });
+    }
+
+    function flipMemCard(card) {
+      if (card.classList.contains('flipped') || card.classList.contains('matched') || memFlipped.length >= 2) return;
+      card.classList.add('flipped');
+      memFlipped.push(card);
+
+      if (memFlipped.length === 2) {
+        const [a, b] = memFlipped;
+        if (a.dataset.icon === b.dataset.icon) {
+          a.classList.add('matched');
+          b.classList.add('matched');
+          memFlipped = [];
+          memMatched++;
+          document.getElementById('mem-status').textContent = `Tercocokkan: ${memMatched} / 6`;
+          if (memMatched === 6) {
+            document.getElementById('mem-feedback').textContent = 'Luar biasa! Kunci kedua berhasil terbuka!';
+            markGameDone('memory');
+          }
+        } else {
+          setTimeout(() => {
+            a.classList.remove('flipped');
+            b.classList.remove('flipped');
+            memFlipped = [];
+          }, 680);
+        }
+      }
+    }
+
+    // Game 3: Find the Secret
+    function initSecret() {
+      const arena = document.getElementById('secret-arena');
+      const fb = document.getElementById('secret-feedback');
+      arena.innerHTML = '';
+      fb.textContent = 'Sentuh objek rahasia di langit malam...';
+
+      for (let i = 0; i < 22; i++) {
+        const s = document.createElement('span');
+        s.className = 'decoy-star';
+        s.textContent = Math.random() > 0.5 ? '✦' : '•';
+        s.style.left = `${8 + Math.random() * 84}%`;
+        s.style.top = `${10 + Math.random() * 80}%`;
+        s.onclick = () => {
+          fb.textContent = 'Belum tepat, coba cari kilauan berlian biru!';
+        };
+        arena.appendChild(s);
+      }
+
+      const secret = document.createElement('span');
+      secret.className = 'secret-object';
+      secret.textContent = '💎';
+      secret.style.left = `${14 + Math.random() * 72}%`;
+      secret.style.top = `${16 + Math.random() * 68}%`;
+      secret.onclick = e => {
+        e.stopPropagation();
+        fb.textContent = 'Ketemu! Kunci ketiga terbuka — Secret Letter siap dibuka!';
+        markGameDone('secret');
+      };
+      arena.appendChild(secret);
+    }
+
+    // Open Envelope
+    function openLetter() {
+      document.getElementById('open-envelope-btn').style.display = 'none';
+      document.getElementById('envelope-hint').style.display = 'none';
+      document.getElementById('letter-paper').classList.add('open');
+      triggerBurst();
+    }
+  </script>
+</body>
+</html>
